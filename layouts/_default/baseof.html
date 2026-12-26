@@ -1,0 +1,20 @@
+<!doctype html>
+<html
+  lang="{{ site.Language.Locale | default `id` }}"
+  dir="{{ cond (site.Params.rtl | default false) `rtl` `ltr` }}"
+  class="scroll-smooth"
+  data-default-appearance="{{ site.Params.defaultAppearance | default `light` }}"
+  data-auto-appearance="{{ site.Params.autoSwitchAppearance | default `true` }}">
+  {{- partial "head.html" . -}}
+  {{- partialCached "init.html" . -}}
+  <body class="pk-body">
+    <a class="pk-skip" href="#main-content">Lewati ke konten utama</a>
+    <div class="pk-world">
+      {{- partial "header/basic.html" . -}}
+      <main id="main-content" class="pk-main">
+        {{ block "main" . }}{{ end }}
+      </main>
+      {{- partial "footer.html" . -}}
+    </div>
+  </body>
+</html>

@@ -10,7 +10,9 @@ Dibangun dengan [Hugo](https://gohugo.io/) dan tema [Blowfish](https://blowfish.
 - Dua cara membagi: **jumlah kelompok** atau **anggota per kelompok**.
 - Pengacakan memakai algoritma **Fisher-Yates (Knuth) shuffle**, lalu nama dibagi secara round-robin sehingga selisih ukuran kelompok paling banyak 1.
 - Validasi masukan: daftar nama kosong, angka bukan bilangan bulat minimal 1, dan jumlah kelompok yang melebihi jumlah nama.
-- Tampilan responsif dan mendukung mode terang/gelap.
+- Penghitung nama langsung, tombol **Isi contoh** dan **Bersihkan**, serta stepper angka dengan tombol − / +.
+- Kartu hasil berwarna dengan lencana huruf dan inisial nama, animasi pembagian kartu yang menghormati `prefers-reduced-motion`, serta tombol **Salin hasil** ke papan klip.
+- Antarmuka "kartu undian" yang responsif dengan mode terang/gelap, fokus keyboard yang jelas, dan tautan lewati ke konten utama.
 - Semua proses berjalan di browser; tidak ada data yang dikirim ke server.
 
 ## Struktur proyek
@@ -18,10 +20,17 @@ Dibangun dengan [Hugo](https://gohugo.io/) dan tema [Blowfish](https://blowfish.
 ```
 .
 ├── .github/workflows/hugo.yml        # CI: build Hugo lalu deploy ke GitHub Pages
-├── assets/css/custom.css             # Gaya khusus komponen pengacak
+├── assets/css/custom.css             # Sistem desain & gaya komponen pengacak
 ├── config/_default/                  # Konfigurasi Hugo, bahasa (id), params, markup
-├── content/_index.md                 # Halaman utama + markup form
-├── layouts/shortcodes/               # Shortcode pemuat skrip
+├── content/_index.md                 # Judul & deskripsi halaman utama
+├── layouts/
+│   ├── _default/baseof.html          # Kerangka halaman: header, konten utama, footer
+│   └── partials/
+│       ├── extend-head.html          # Pemuatan font web (Bricolage Grotesque, Plus Jakarta Sans)
+│       ├── header/basic.html         # Header: merek, tautan kode sumber, tombol tema
+│       ├── footer.html               # Footer kustom
+│       ├── pk-icon.html              # Kumpulan ikon SVG inline
+│       └── home/page.html            # Markup hero dan aplikasi pengacak
 ├── static/js/pengacak.js             # Logika pengacakan dan interaksi UI
 ├── tests/pengacak.test.mjs           # Tes otomatis (node:test, tanpa dependensi)
 └── themes/blowfish                   # Tema (git submodule)
@@ -47,7 +56,7 @@ Hasil build ada di folder `public/` (tidak di-commit, sudah masuk `.gitignore`).
 
 ## Menjalankan tes
 
-Tanpa dependensi eksternal, cukup Node.js:
+Tes mencakup algoritma pengacakan/pembagian dan interaksi UI (validasi, stepper, isi contoh, bersihkan, salin hasil) dengan DOM tiruan. Tanpa dependensi eksternal, cukup Node.js:
 
 ```bash
 node --test tests/

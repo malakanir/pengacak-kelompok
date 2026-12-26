@@ -14,8 +14,18 @@ function buatElemen(tag) {
     children: [],
     className: "",
     value: "",
-    _text: "",
+    hidden: false,
+    disabled: false,
+    focused: false,
+    dataset: {},
+    attrs: {},
     listeners: {},
+    _text: "",
+    style: {
+      setProperty(k, v) {
+        this[k] = v;
+      },
+    },
     append(...anak) {
       this.children.push(...anak);
     },
@@ -24,7 +34,48 @@ function buatElemen(tag) {
       return anak;
     },
     addEventListener(tipe, fn) {
-      this.listeners[tipe] = fn;
+      (this.listeners[tipe] ||= []).push(fn);
+    },
+    setAttribute(k, v) {
+      this.attrs[k] = String(v);
+    },
+    removeAttribute(k) {
+      delete this.attrs[k];
+    },
+    getAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
+    },
+    focus() {
+      this.focused = true;
+    },
+    select() {},
+    remove() {},
+    classList: {
+      _s: new Set(),
+      add(...c) {
+        c.forEach((x) => this._s.add(x));
+      },
+      remove(...c) {
+        c.forEach((x) => this._s.delete(x));
+      },
+      contains(c) {
+        return this._s.has(c);
+      },
+    },
+    querySelector(sel) {
+      const semua = [];
+      const kumpul = (n) => {
+        for (const a of n.children || []) {
+          semua.push(a);
+          kumpul(a);
+        }
+      };
+      kumpul(this);
+      if (sel.startsWith(".")) {
+        const kelas = sel.slice(1);
+        return semua.find((n) => (n.className || "").split(/\s+/).includes(kelas)) || null;
+      }
+      return null;
     },
   };
   Object.defineProperty(el, "textContent", {
@@ -39,16 +90,43 @@ function buatElemen(tag) {
   return el;
 }
 
-// Muat pengacak.js ke konteks VM dengan DOM tiruan yang cukup untuk handler klik.
+// Muat pengacak.js ke konteks VM dengan DOM, clipboard, dan timer tiruan.
 function muatDom() {
   const byId = new Map();
-  for (const id of ["pk-nama", "pk-n", "pk-pesan", "pk-ringkas", "pk-acak", "pk-hasil"]) {
-    byId.set(id, buatElemen("div"));
-  }
+  const ids = [
+    "pk-form",
+    "pk-nama",
+    "pk-n",
+    "pk-pesan",
+    "pk-ringkas",
+    "pk-hasil",
+    "pk-kosong",
+    "pk-acak",
+    "pk-salin",
+    "pk-kurang",
+    "pk-tambah",
+    "pk-hitung",
+    "pk-contoh",
+    "pk-bersih",
+  ];
+  for (const id of ids) byId.set(id, buatElemen("div"));
+
+  byId.get("pk-n").value = "2";
+  byId.get("pk-salin").hidden = true;
+
+  const salinTeksEl = buatElemen("span");
+  salinTeksEl.className = "pk-salin-teks";
+  salinTeksEl.textContent = "Salin hasil";
+  byId.get("pk-salin").appendChild(salinTeksEl);
+
   let mode = "jumlah";
   let siap = null;
+  const salinan = { teks: null, gagal: false, execGagal: false };
+  const timers = new Map();
+  let idTimer = 1;
 
   const document = {
+    body: buatElemen("body"),
     addEventListener(tipe, fn) {
       if (tipe === "DOMContentLoaded") siap = fn;
     },
@@ -62,25 +140,65 @@ function muatDom() {
       if (sel === 'input[name="pk-mode"]:checked') return { value: mode };
       return null;
     },
+    execCommand() {
+      return !salinan.execGagal;
+    },
   };
 
-  const context = vm.createContext({ document });
+  const navigator = {
+    clipboard: {
+      async writeText(teks) {
+        if (salinan.gagal) throw new Error("ditolak");
+        salinan.teks = teks;
+      },
+    },
+  };
+
+  const context = vm.createContext({
+    document,
+    navigator,
+    window: { isSecureContext: true },
+    setTimeout(fn) {
+      const id = idTimer++;
+      timers.set(id, fn);
+      return id;
+    },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
+  });
   vm.runInContext(source, context, { filename: "pengacak.js" });
   siap();
 
-  const jalankan = (nama, modeBaru, n) => {
-    byId.get("pk-nama").value = nama;
-    mode = modeBaru;
-    byId.get("pk-n").value = String(n);
-    byId.get("pk-acak").listeners.click();
+  const picu = (el, tipe, ev = {}) => {
+    const hasil = (el.listeners[tipe] || []).map((fn) => fn({ preventDefault() {}, ...ev }));
+    return Promise.all(hasil);
   };
 
-  return { byId, jalankan, context };
+  const jalankan = (nama, modeBaru, n) => {
+    const namaEl = byId.get("pk-nama");
+    namaEl.value = nama;
+    picu(namaEl, "input");
+    mode = modeBaru;
+    const angkaEl = byId.get("pk-n");
+    angkaEl.value = String(n);
+    picu(angkaEl, "input");
+    return picu(byId.get("pk-form"), "submit");
+  };
+
+  const jalankanTimer = () => {
+    for (const [id, fn] of [...timers]) {
+      timers.delete(id);
+      fn();
+    }
+  };
+
+  return { byId, jalankan, picu, context, salinan, jalankanTimer, salinTeksEl };
 }
 
 const teks = (el) => el.textContent;
 const isiKartu = (kartu) => {
-  const daftar = kartu.children.find((c) => c.className === "pk-anggota");
+  const daftar = kartu.querySelector(".pk-anggota");
   return daftar.children.map((li) => li.textContent);
 };
 // Array dari konteks VM punya prototipe berbeda; salin ke realm tes sebelum dibandingkan.
@@ -145,12 +263,45 @@ test("bagiKelompok mode anggota: tiap kelompok tidak melebihi batas", () => {
   assert.equal(besar[0].length, 7);
 });
 
-test("UI: daftar nama kosong menampilkan pesan dan tidak ada hasil", () => {
+test("inisial dan hurufKelompok dipakai untuk avatar dan lencana", () => {
+  const { context } = muatDom();
+  assert.equal(context.inisial("Andi"), "A");
+  assert.equal(context.inisial("andi saputra"), "AS");
+  assert.equal(context.inisial("  Siti   Nur Aini "), "SN");
+  assert.equal(context.inisial(""), "?");
+  assert.equal(context.hurufKelompok(0), "A");
+  assert.equal(context.hurufKelompok(25), "Z");
+  assert.equal(context.hurufKelompok(26), "27");
+});
+
+test("formatHasil menyusun teks salinan yang rapi", () => {
+  const { context } = muatDom();
+  const teksHasil = context.formatHasil([
+    ["Andi", "Budi"],
+    ["Citra"],
+  ]);
+  assert.equal(teksHasil, "Kelompok 1 (2 orang)\n- Andi\n- Budi\n\nKelompok 2 (1 orang)\n- Citra");
+});
+
+test("UI: keadaan awal menampilkan panel kosong dan penghitung 0 nama", () => {
+  const { byId } = muatDom();
+  assert.equal(teks(byId.get("pk-hitung")), "0 nama");
+  assert.equal(byId.get("pk-kosong").hidden, false);
+  assert.equal(byId.get("pk-salin").hidden, true);
+  assert.equal(byId.get("pk-hasil").children.length, 0);
+  assert.equal(byId.get("pk-kurang").disabled, false);
+  assert.equal(byId.get("pk-tambah").disabled, false);
+});
+
+test("UI: daftar nama kosong menampilkan pesan dan menandai kolom nama", () => {
   const { byId, jalankan } = muatDom();
   jalankan("\n   \n", "jumlah", 2);
-  assert.equal(teks(byId.get("pk-pesan")), "Masukkan minimal satu nama.");
+  assert.equal(teks(byId.get("pk-pesan")), "Belum ada nama. Tulis minimal satu nama, satu per baris.");
+  assert.equal(byId.get("pk-nama").getAttribute("aria-invalid"), "true");
   assert.equal(byId.get("pk-hasil").children.length, 0);
   assert.equal(teks(byId.get("pk-ringkas")), "");
+  assert.equal(byId.get("pk-kosong").hidden, false);
+  assert.equal(byId.get("pk-nama").focused, true);
 });
 
 test("UI: angka tidak valid ditolak", () => {
@@ -158,6 +309,7 @@ test("UI: angka tidak valid ditolak", () => {
   for (const n of ["", "0", "-2", "1.5", "abc"]) {
     jalankan("Andi\nBudi", "jumlah", n);
     assert.equal(teks(byId.get("pk-pesan")), "Angka harus bilangan bulat minimal 1.");
+    assert.equal(byId.get("pk-n").getAttribute("aria-invalid"), "true");
     assert.equal(byId.get("pk-hasil").children.length, 0);
   }
 });
@@ -167,26 +319,37 @@ test("UI: jumlah kelompok tidak boleh melebihi jumlah nama", () => {
   jalankan("Andi\nBudi\nCitra", "jumlah", 4);
   assert.match(teks(byId.get("pk-pesan")), /tidak boleh lebih dari jumlah nama \(3\)/);
   assert.equal(byId.get("pk-hasil").children.length, 0);
+  assert.equal(byId.get("pk-n").getAttribute("aria-invalid"), "true");
 });
 
-test("UI: hasil ditampilkan sebagai kartu kelompok yang benar", () => {
+test("UI: hasil ditampilkan sebagai kartu kelompok berwarna yang benar", () => {
   const { byId, jalankan } = muatDom();
   const nama = ["Andi", "Budi", "Citra", "Dewi", "Eka", "Fajar", "Gita"];
   jalankan(nama.join("\n"), "jumlah", 3);
 
   const hasil = byId.get("pk-hasil");
   assert.equal(teks(byId.get("pk-pesan")), "");
+  assert.equal(teks(byId.get("pk-hitung")), "7 nama");
   assert.equal(teks(byId.get("pk-ringkas")), "7 orang dibagi menjadi 3 kelompok.");
+  assert.equal(byId.get("pk-kosong").hidden, true);
+  assert.equal(byId.get("pk-salin").hidden, false);
+  assert.equal(byId.get("pk-nama").getAttribute("aria-invalid"), null);
+  assert.equal(byId.get("pk-n").getAttribute("aria-invalid"), null);
   assert.equal(hasil.children.length, 3);
 
   const semua = [];
   hasil.children.forEach((kartu, idx) => {
-    assert.equal(kartu.className, "pk-grup");
-    const judul = kartu.children.find((c) => c.className === "pk-judul");
-    const jumlah = kartu.children.find((c) => c.className === "pk-jumlah");
-    assert.equal(teks(judul), "Kelompok " + (idx + 1));
+    assert.ok(kartu.className.split(" ").includes("pk-grup"));
+    assert.equal(kartu.dataset.warna, String(idx));
+    assert.equal(kartu.style["--i"], String(idx));
+    assert.equal(teks(kartu.querySelector(".pk-lencana")), ["A", "B", "C"][idx]);
+    assert.equal(teks(kartu.querySelector(".pk-judul")), "Kelompok " + (idx + 1));
     const anggota = isiKartu(kartu);
-    assert.equal(teks(jumlah), anggota.length + " orang");
+    assert.equal(teks(kartu.querySelector(".pk-jumlah")), anggota.length + " orang");
+    const daftar = kartu.querySelector(".pk-anggota");
+    daftar.children.forEach((li) => {
+      assert.equal(li.dataset.inisial, li.textContent[0].toUpperCase());
+    });
     semua.push(...anggota);
   });
   assert.deepEqual(semua.sort(), nama.slice().sort());
@@ -207,9 +370,107 @@ test("UI: hasil lama dibersihkan saat input berikutnya tidak valid", () => {
   const { byId, jalankan } = muatDom();
   jalankan("Andi\nBudi\nCitra", "jumlah", 2);
   assert.equal(byId.get("pk-hasil").children.length, 2);
+  assert.equal(byId.get("pk-salin").hidden, false);
 
   jalankan("", "jumlah", 2);
   assert.equal(byId.get("pk-hasil").children.length, 0);
   assert.equal(teks(byId.get("pk-ringkas")), "");
-  assert.equal(teks(byId.get("pk-pesan")), "Masukkan minimal satu nama.");
+  assert.equal(byId.get("pk-kosong").hidden, false);
+  assert.equal(byId.get("pk-salin").hidden, true);
+  assert.equal(teks(byId.get("pk-pesan")), "Belum ada nama. Tulis minimal satu nama, satu per baris.");
+});
+
+test("UI: nama dengan karakter HTML dirender sebagai teks biasa", () => {
+  const { byId, jalankan } = muatDom();
+  const aneh = '<img src=x onerror="alert(1)">';
+  jalankan(aneh + "\nBudi", "jumlah", 1);
+  assert.equal(byId.get("pk-hasil").children.length, 1);
+  const semua = isiKartu(byId.get("pk-hasil").children[0]);
+  assert.ok(semua.includes(aneh));
+});
+
+test("UI: tombol Isi contoh mengisi 9 nama dan tombol Bersihkan mengosongkan semuanya", async () => {
+  const { byId, picu, jalankan } = muatDom();
+  await picu(byId.get("pk-contoh"), "click");
+  assert.equal(teks(byId.get("pk-hitung")), "9 nama");
+  assert.equal(byId.get("pk-nama").value.split("\n").length, 9);
+  assert.equal(byId.get("pk-nama").focused, true);
+
+  await jalankan(byId.get("pk-nama").value, "jumlah", 3);
+  assert.equal(byId.get("pk-hasil").children.length, 3);
+
+  await picu(byId.get("pk-bersih"), "click");
+  assert.equal(byId.get("pk-nama").value, "");
+  assert.equal(teks(byId.get("pk-hitung")), "0 nama");
+  assert.equal(byId.get("pk-hasil").children.length, 0);
+  assert.equal(byId.get("pk-kosong").hidden, false);
+  assert.equal(byId.get("pk-salin").hidden, true);
+  assert.equal(teks(byId.get("pk-pesan")), "");
+});
+
+test("UI: tombol stepper menambah, mengurangi, dan berhenti di angka 1", async () => {
+  const { byId, picu } = muatDom();
+  const angka = byId.get("pk-n");
+  const tambah = byId.get("pk-tambah");
+  const kurang = byId.get("pk-kurang");
+
+  await picu(tambah, "click");
+  assert.equal(angka.value, "3");
+  await picu(tambah, "click");
+  assert.equal(angka.value, "4");
+  await picu(kurang, "click");
+  assert.equal(angka.value, "3");
+
+  angka.value = "1";
+  await picu(angka, "input");
+  assert.equal(kurang.disabled, true);
+  await picu(kurang, "click");
+  assert.equal(angka.value, "1");
+
+  angka.value = "";
+  await picu(tambah, "click");
+  assert.equal(angka.value, "2");
+  assert.equal(kurang.disabled, false);
+});
+
+test("UI: Salin hasil menyalin teks kelompok dan memberi umpan balik", async () => {
+  const { byId, picu, jalankan, salinan, salinTeksEl, jalankanTimer, context } = muatDom();
+  const nama = ["Andi", "Budi", "Citra", "Dewi"];
+  await jalankan(nama.join("\n"), "jumlah", 2);
+
+  const kartu = byId.get("pk-hasil").children;
+  const harapan = kartu
+    .map((k, i) => "Kelompok " + (i + 1) + " (" + isiKartu(k).length + " orang)\n" + isiKartu(k).map((n) => "- " + n).join("\n"))
+    .join("\n\n");
+  assert.equal(harapan, context.formatHasil(kartu.map(isiKartu)));
+
+  await picu(byId.get("pk-salin"), "click");
+  assert.equal(salinan.teks, harapan);
+  assert.ok(byId.get("pk-salin").classList.contains("is-copied"));
+  assert.equal(teks(salinTeksEl), "Tersalin!");
+
+  jalankanTimer();
+  assert.ok(!byId.get("pk-salin").classList.contains("is-copied"));
+  assert.equal(teks(salinTeksEl), "Salin hasil");
+});
+
+test("UI: clipboard ditolak tetapi cara lama berhasil tetap menyalin", async () => {
+  const { byId, picu, jalankan, salinan, salinTeksEl } = muatDom();
+  await jalankan("Andi\nBudi", "jumlah", 2);
+  salinan.gagal = true;
+  await picu(byId.get("pk-salin"), "click");
+  assert.equal(salinan.teks, null);
+  assert.ok(byId.get("pk-salin").classList.contains("is-copied"));
+  assert.equal(teks(salinTeksEl), "Tersalin!");
+  assert.equal(teks(byId.get("pk-pesan")), "");
+});
+
+test("UI: kegagalan menyalin menampilkan pesan pemulihan", async () => {
+  const { byId, picu, jalankan, salinan } = muatDom();
+  await jalankan("Andi\nBudi", "jumlah", 2);
+  salinan.gagal = true;
+  salinan.execGagal = true;
+  await picu(byId.get("pk-salin"), "click");
+  assert.match(teks(byId.get("pk-pesan")), /Salin manual dari kartu kelompok/);
+  assert.ok(!byId.get("pk-salin").classList.contains("is-copied"));
 });

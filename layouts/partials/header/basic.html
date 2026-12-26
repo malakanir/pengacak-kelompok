@@ -1,0 +1,23 @@
+<header class="pk-header">
+  <div class="pk-shell pk-header-inner">
+    <a class="pk-brand" href="{{ "" | relLangURL }}" aria-label="{{ .Site.Title }} — beranda">
+      <span class="pk-brand-mark">{{ partial "pk-icon.html" "shuffle" }}</span>
+      <span class="pk-brand-name">{{ .Site.Title }}</span>
+    </a>
+    <div class="pk-header-actions">
+      <a class="pk-source" href="https://github.com/malakanir/pengacak-kelompok" target="_blank" rel="noopener noreferrer">
+        {{ partial "icon.html" "github" }}
+        <span>Kode sumber</span>
+      </a>
+      <button
+        id="appearance-switcher"
+        class="pk-theme-btn"
+        type="button"
+        aria-label="{{ i18n "footer.dark_appearance" }}"
+        title="{{ i18n "footer.dark_appearance" }}">
+        <span class="pk-theme-moon">{{ partial "pk-icon.html" "moon" }}</span>
+        <span class="pk-theme-sun">{{ partial "pk-icon.html" "sun" }}</span>
+      </button>
+    </div>
+  </div>
+</header>

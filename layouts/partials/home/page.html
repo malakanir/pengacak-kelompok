@@ -1,0 +1,99 @@
+{{/* Beranda: hero + aplikasi pengacak kelompok. */}}
+<div class="pk-page">
+  <section class="pk-hero pk-shell" aria-labelledby="pk-title">
+    <div class="pk-hero-copy">
+      <h1 id="pk-title" class="pk-title">Pengacak<br>Kelompok</h1>
+      <p class="pk-lead">Masukkan daftar nama, kocok, dan dapatkan kelompok yang adil dan seimbang. Tanpa daftar akun — semua diproses di browser.</p>
+      <ul class="pk-perks" role="list">
+        <li>{{ partial "pk-icon.html" "shuffle" }}Acak Fisher-Yates</li>
+        <li>{{ partial "pk-icon.html" "scale" }}Ukuran seimbang</li>
+        <li>{{ partial "pk-icon.html" "lock" }}Tanpa server</li>
+      </ul>
+    </div>
+    <div class="pk-fan" aria-hidden="true">
+      <div class="pk-fan-card pk-tint pk-fan-a" data-warna="0">
+        <div class="pk-fan-top"><span class="pk-fan-badge">A</span><span class="pk-fan-label">Kelompok 1</span></div>
+        <ul class="pk-fan-list"><li>Andi</li><li>Budi</li><li>Citra</li></ul>
+      </div>
+      <div class="pk-fan-card pk-tint pk-fan-b" data-warna="3">
+        <div class="pk-fan-top"><span class="pk-fan-badge">B</span><span class="pk-fan-label">Kelompok 2</span></div>
+        <ul class="pk-fan-list"><li>Dewi</li><li>Eka</li><li>Fajar</li></ul>
+      </div>
+      <div class="pk-fan-card pk-tint pk-fan-c" data-warna="2">
+        <div class="pk-fan-top"><span class="pk-fan-badge">C</span><span class="pk-fan-label">Kelompok 3</span></div>
+        <ul class="pk-fan-list"><li>Gita</li><li>Hana</li><li>Irfan</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="pk-shell">
+    <div id="pk" class="pk-app">
+      <form id="pk-form" class="pk-panel pk-form-panel" novalidate>
+        <div class="pk-field-head">
+          <label class="pk-lbl" for="pk-nama">Daftar nama</label>
+          <span id="pk-hitung" class="pk-count" aria-live="polite">0 nama</span>
+        </div>
+        <textarea id="pk-nama" name="nama" class="pk-area" rows="8" placeholder="Andi&#10;Budi&#10;Citra" spellcheck="false" autocomplete="off"></textarea>
+        <div class="pk-field-foot">
+          <span class="pk-hint">Satu nama per baris</span>
+          <div class="pk-mini-actions">
+            <button type="button" id="pk-contoh" class="pk-text-btn">Isi contoh</button>
+            <button type="button" id="pk-bersih" class="pk-text-btn">Bersihkan</button>
+          </div>
+        </div>
+
+        <fieldset class="pk-fieldset">
+          <legend class="pk-lbl">Cara membagi</legend>
+          <div class="pk-seg">
+            <input type="radio" id="pk-m1" name="pk-mode" value="jumlah" checked>
+            <label for="pk-m1">Jumlah kelompok</label>
+            <input type="radio" id="pk-m2" name="pk-mode" value="anggota">
+            <label for="pk-m2">Anggota per kelompok</label>
+          </div>
+        </fieldset>
+
+        <div class="pk-stepper-row">
+          <div class="pk-kalimat">
+            <span class="pk-k-frasa">
+              <span class="pk-k-jumlah">Bagi menjadi</span>
+              <span class="pk-k-anggota">Isi</span>
+            </span>
+            <span class="pk-k-ekor">
+              <span class="pk-num">
+                <button type="button" id="pk-kurang" class="pk-step" aria-label="Kurangi angka" disabled>{{ partial "pk-icon.html" "minus" }}</button>
+                <input id="pk-n" name="angka" class="pk-angka" type="number" min="1" step="1" inputmode="numeric" value="2" aria-label="Angka">
+                <button type="button" id="pk-tambah" class="pk-step" aria-label="Tambah angka">{{ partial "pk-icon.html" "plus" }}</button>
+              </span>
+              <span class="pk-k-jumlah">kelompok</span>
+              <span class="pk-k-anggota">orang per kelompok</span>
+            </span>
+          </div>
+        </div>
+
+        <button id="pk-acak" class="pk-tombol" type="submit">{{ partial "pk-icon.html" "shuffle" }}<span>Kocok &amp; bagi kelompok</span></button>
+        <p id="pk-pesan" class="pk-pesan" role="alert"></p>
+      </form>
+
+      <section class="pk-panel pk-result-panel" aria-labelledby="pk-judul-hasil">
+        <div class="pk-result-head">
+          <div>
+            <h2 id="pk-judul-hasil" class="pk-result-title">Hasil pembagian</h2>
+            <p id="pk-ringkas" class="pk-ringkas" role="status"></p>
+          </div>
+          <button type="button" id="pk-salin" class="pk-salin" hidden>
+            <span class="pk-salin-ikon pk-salin-ikon-salin">{{ partial "pk-icon.html" "copy" }}</span>
+            <span class="pk-salin-ikon pk-salin-ikon-cek">{{ partial "pk-icon.html" "check" }}</span>
+            <span class="pk-salin-teks" aria-live="polite">Salin hasil</span>
+          </button>
+        </div>
+        <div id="pk-kosong" class="pk-empty">
+          <span class="pk-empty-icon">{{ partial "pk-icon.html" "shuffle" }}</span>
+          <p class="pk-empty-title">Belum ada kelompok</p>
+          <p class="pk-empty-sub">Isi daftar nama, lalu tekan <strong>Kocok &amp; bagi kelompok</strong>.</p>
+        </div>
+        <div id="pk-hasil" class="pk-hasil" aria-live="polite"></div>
+      </section>
+    </div>
+  </div>
+</div>
+<script src="{{ "js/pengacak.js" | relURL }}" defer></script>
