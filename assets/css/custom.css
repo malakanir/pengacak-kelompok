@@ -1160,6 +1160,13 @@ html.dark .pk-theme-moon {
   }
 }
 
+@media (min-width: 961px) and (max-width: 1100px) {
+  .pk-seg label {
+    padding: 8px 4px;
+    font-size: 0.78rem;
+  }
+}
+
 @media (max-width: 880px) {
   .pk-hero {
     grid-template-columns: minmax(0, 1fr);
