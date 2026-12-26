@@ -143,11 +143,21 @@
   color: var(--pk-danger);
 }
 
+#pk .pk-ringkas {
+  margin: 1.25rem 0 0;
+  color: var(--pk-muted);
+  font-size: 0.9rem;
+}
+
+#pk .pk-ringkas:empty {
+  display: none;
+}
+
 #pk .pk-hasil {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
   gap: 0.75rem;
-  margin-top: 1.25rem;
+  margin-top: 1rem;
 }
 
 #pk .pk-grup {

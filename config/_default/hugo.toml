@@ -1,7 +1,7 @@
 # URL GitHub Pages untuk situs ini
 baseURL = "https://malakanir.github.io/pengacak-kelompok/"
 theme = "blowfish"
-defaultContentLanguage = "en"
+defaultContentLanguage = "id"
 enableRobotsTXT = true
 buildDrafts = false
 buildFuture = false

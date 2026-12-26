@@ -24,17 +24,25 @@ document.addEventListener("DOMContentLoaded", () => {
   tombol.addEventListener("click", () => {
     const nama = $("pk-nama").value.split("\n").map((s) => s.trim()).filter(Boolean);
     const mode = document.querySelector('input[name="pk-mode"]:checked').value;
-    const n = parseInt($("pk-n").value, 10);
+    const n = Number($("pk-n").value);
     const pesan = $("pk-pesan");
+    const ringkas = $("pk-ringkas");
     const hasil = $("pk-hasil");
     hasil.textContent = "";
-
-    if (nama.length === 0) { pesan.textContent = "Masukkan minimal satu nama."; return; }
-    if (!(n >= 1)) { pesan.textContent = "Angka harus minimal 1."; return; }
-    if (mode === "jumlah" && n > nama.length) { pesan.textContent = "Jumlah kelompok tidak boleh lebih dari jumlah nama."; return; }
+    ringkas.textContent = "";
     pesan.textContent = "";
 
-    bagiKelompok(nama, mode, n).forEach((anggota, idx) => {
+    if (nama.length === 0) { pesan.textContent = "Masukkan minimal satu nama."; return; }
+    if (!Number.isInteger(n) || n < 1) { pesan.textContent = "Angka harus bilangan bulat minimal 1."; return; }
+    if (mode === "jumlah" && n > nama.length) {
+      pesan.textContent = "Jumlah kelompok tidak boleh lebih dari jumlah nama (" + nama.length + ").";
+      return;
+    }
+
+    const kelompok = bagiKelompok(nama, mode, n);
+    ringkas.textContent = nama.length + " orang dibagi menjadi " + kelompok.length + " kelompok.";
+
+    kelompok.forEach((anggota, idx) => {
       const kartu = document.createElement("div");
       kartu.className = "pk-grup";
       const judul = document.createElement("div");

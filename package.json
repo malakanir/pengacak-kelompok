@@ -1,0 +1,9 @@
+{
+  "name": "pengacak-kelompok",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Situs statis (Hugo + Blowfish) untuk mengacak nama menjadi kelompok secara adil.",
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}
